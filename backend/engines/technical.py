@@ -3,16 +3,23 @@ from ta.trend import SMAIndicator, MACD
 from ta.momentum import RSIIndicator
 
 def analyze_technical(df: pd.DataFrame) -> dict:
-    if df is None or df.empty or len(df) < 200:
-        return {"error": "Insufficient data for technical analysis (need 200 days)"}
+    if df is None or df.empty or len(df) < 20:
+        return {
+            "overall_signal": "Neutral",
+            "indicators": {},
+            "summary": "Insufficient data for technical analysis (need at least 20 trading sessions)."
+        }
     
     # Calculate Indicators
     close = df['Close']
     volume = df['Volume']
     
-    # 50 & 200 SMA
-    sma50 = SMAIndicator(close=close, window=50).sma_indicator()
-    sma200 = SMAIndicator(close=close, window=200).sma_indicator()
+    short_window = 20 if len(df) < 50 else 50
+    long_window = 60 if len(df) < 200 else 200
+
+    # Adaptive SMAs for shorter user-selected periods
+    sma_short = SMAIndicator(close=close, window=short_window).sma_indicator()
+    sma_long = SMAIndicator(close=close, window=long_window).sma_indicator()
     
     # RSI
     rsi = RSIIndicator(close=close, window=14).rsi()
@@ -24,8 +31,8 @@ def analyze_technical(df: pd.DataFrame) -> dict:
     
     # Current values
     current_close = close.iloc[-1]
-    current_sma50 = sma50.iloc[-1]
-    current_sma200 = sma200.iloc[-1]
+    current_sma_short = sma_short.iloc[-1]
+    current_sma_long = sma_long.iloc[-1]
     current_rsi = rsi.iloc[-1]
     current_macd = macd_line.iloc[-1]
     current_macd_signal = macd_signal.iloc[-1]
@@ -36,9 +43,9 @@ def analyze_technical(df: pd.DataFrame) -> dict:
     
     # Signals
     trend_signal = "Neutral"
-    if current_close > current_sma50 and current_sma50 > current_sma200:
+    if current_close > current_sma_short and current_sma_short > current_sma_long:
         trend_signal = "Bullish"
-    elif current_close < current_sma50 and current_sma50 < current_sma200:
+    elif current_close < current_sma_short and current_sma_short < current_sma_long:
         trend_signal = "Bearish"
         
     rsi_signal = "Neutral"
@@ -78,9 +85,9 @@ def analyze_technical(df: pd.DataFrame) -> dict:
         "overall_signal": overall,
         "indicators": {
             "SMA": {
-                "value": f"50D: {current_sma50:.2f}, 200D: {current_sma200:.2f}",
+                "value": f"{short_window}D: {current_sma_short:.2f}, {long_window}D: {current_sma_long:.2f}",
                 "signal": trend_signal,
-                "explanation": f"Price is {'above' if current_close > current_sma50 else 'below'} the 50-day moving average."
+                "explanation": f"Price is {'above' if current_close > current_sma_short else 'below'} the {short_window}-day moving average."
             },
             "RSI": {
                 "value": f"{current_rsi:.2f}",
@@ -97,5 +104,6 @@ def analyze_technical(df: pd.DataFrame) -> dict:
                 "signal": vol_signal,
                 "explanation": f"Recent volume is {'higher' if vol_5d > vol_20d else 'lower'} than the monthly average."
             }
-        }
+        },
+        "summary": f"Technical view is {overall.lower()} using {short_window}-day and {long_window}-day trend context."
     }

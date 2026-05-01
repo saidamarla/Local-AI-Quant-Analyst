@@ -1,6 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Search } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Clock3, Search, TrendingUp } from 'lucide-react';
 import Dashboard from './components/Dashboard';
+
+const API_BASE_URL = 'http://localhost:8000';
+const PERIOD_OPTIONS = [
+  { label: '1M', value: '1mo' },
+  { label: '3M', value: '3mo' },
+  { label: '6M', value: '6mo' },
+  { label: '1Y', value: '1y' },
+  { label: '2Y', value: '2y' },
+];
+const RECENT_SEARCHES_KEY = 'stockmarket_recent_searches';
 
 function App() {
   const [ticker, setTicker] = useState('');
@@ -8,71 +18,96 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [defaultSuggestions, setDefaultSuggestions] = useState([]);
-  
-  // Autocomplete state
+  const [selectedPeriod, setSelectedPeriod] = useState('1y');
+  const [recentSearches, setRecentSearches] = useState([]);
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const dropdownRef = useRef(null);
 
   useEffect(() => {
-    // Fetch suggestions on mount
-    fetch('http://localhost:8000/suggest')
-      .then(res => res.json())
-      .then(data => setDefaultSuggestions(data.suggestions))
-      .catch(err => console.error("Could not load suggestions:", err));
-      
-    // Handle click outside to close dropdown
+    const storedSearches = window.localStorage.getItem(RECENT_SEARCHES_KEY);
+    if (storedSearches) {
+      setRecentSearches(JSON.parse(storedSearches));
+    }
+
+    fetch(`${API_BASE_URL}/suggest`)
+      .then((res) => res.json())
+      .then((data) => setDefaultSuggestions(data.suggestions))
+      .catch((err) => console.error('Could not load suggestions:', err));
+
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setShowDropdown(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Handle typing to search
   useEffect(() => {
     if (ticker.length < 2) {
       setSearchResults([]);
       return;
     }
-    
+
     const delayDebounceFn = setTimeout(() => {
       setIsSearching(true);
-      fetch(`http://localhost:8000/search?q=${ticker}`)
-        .then(res => res.json())
-        .then(data => {
+      fetch(`${API_BASE_URL}/search?q=${ticker}`)
+        .then((res) => res.json())
+        .then((data) => {
           setSearchResults(data.results || []);
-          if (data.results && data.results.length > 0) setShowDropdown(true);
+          if (data.results && data.results.length > 0) {
+            setShowDropdown(true);
+          }
         })
-        .catch(err => console.error(err))
+        .catch((err) => console.error(err))
         .finally(() => setIsSearching(false));
     }, 400);
 
     return () => clearTimeout(delayDebounceFn);
   }, [ticker]);
 
+  const saveRecentSearch = (symbol) => {
+    const nextSearches = [symbol, ...recentSearches.filter((item) => item !== symbol)].slice(0, 5);
+    setRecentSearches(nextSearches);
+    window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(nextSearches));
+  };
+
+  const readErrorMessage = async (response) => {
+    try {
+      const payload = await response.json();
+      return payload.detail || 'Unable to complete analysis.';
+    } catch {
+      return 'Unable to complete analysis.';
+    }
+  };
+
   const handleAnalyze = async (searchTicker) => {
-    const t = searchTicker || ticker;
-    if (!t) return;
-    
+    const symbol = (searchTicker || ticker).trim().toUpperCase();
+    if (!symbol) return;
+
     setShowDropdown(false);
-    setTicker(t);
+    setTicker(symbol);
     setLoading(true);
     setError('');
     setAnalysis(null);
 
     try {
-      const response = await fetch(`http://localhost:8000/analyze/${t}`);
+      const response = await fetch(`${API_BASE_URL}/analyze/${symbol}?period=${selectedPeriod}`);
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(await readErrorMessage(response));
       }
+
       const data = await response.json();
       setAnalysis(data);
+      saveRecentSearch(symbol);
     } catch (err) {
-      setError(err.message || 'An error occurred while analyzing the stock. Make sure to use the correct ticker symbol (e.g. RELIANCE.NS).');
+      setError(
+        err.message ||
+          'An error occurred while analyzing the stock. Make sure to use the correct ticker symbol (e.g. RELIANCE.NS).'
+      );
     } finally {
       setLoading(false);
     }
@@ -85,67 +120,109 @@ function App() {
         <p>100% Local • Transparent Reasoning • Multi-Factor Synthesis</p>
       </header>
 
-      <div className="search-container" ref={dropdownRef} style={{ position: 'relative' }}>
-        <input 
-          type="text" 
-          className="search-input" 
-          placeholder="Enter company name or ticker (e.g. Infosys, AAPL)"
-          value={ticker}
-          onChange={(e) => {
-            setTicker(e.target.value.toUpperCase());
-            setShowDropdown(true);
-          }}
-          onFocus={() => { if (searchResults.length > 0) setShowDropdown(true); }}
-          onKeyPress={(e) => e.key === 'Enter' && handleAnalyze()}
-        />
-        <button 
-          className="search-button" 
-          onClick={() => handleAnalyze()}
-          disabled={loading || !ticker}
-        >
-          {loading ? <div className="loader"></div> : <Search size={20} />}
-          <span>{loading ? 'Analyzing...' : 'Analyze'}</span>
-        </button>
-        
-        {/* Autocomplete Dropdown */}
-        {showDropdown && searchResults.length > 0 && (
-          <div className="autocomplete-dropdown glass-panel">
-            {searchResults.map((res, idx) => (
-              <div 
-                key={idx} 
-                className="dropdown-item"
-                onClick={() => handleAnalyze(res.symbol)}
+      <section className="hero-panel glass-panel">
+        <div className="hero-copy">
+          <span className="hero-kicker">
+            <TrendingUp size={16} />
+            Research Terminal
+          </span>
+          <h2>Analyze any ticker with technical, fundamental, sentiment, and institutional context in one view.</h2>
+          <p>Search by company or symbol, switch chart history, and revisit recent names without retyping.</p>
+        </div>
+
+        <div className="search-stack" ref={dropdownRef}>
+          <div className="search-container">
+            <input
+              type="text"
+              className="search-input"
+              placeholder="Enter company name or ticker (e.g. Infosys, AAPL)"
+              value={ticker}
+              onChange={(e) => {
+                setTicker(e.target.value.toUpperCase());
+                setShowDropdown(true);
+              }}
+              onFocus={() => {
+                if (searchResults.length > 0) {
+                  setShowDropdown(true);
+                }
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && handleAnalyze()}
+            />
+            <button className="search-button" onClick={() => handleAnalyze()} disabled={loading || !ticker}>
+              {loading ? <div className="loader"></div> : <Search size={20} />}
+              <span>{loading ? 'Analyzing...' : 'Analyze'}</span>
+            </button>
+          </div>
+
+          <div className="period-selector">
+            {PERIOD_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`period-chip ${selectedPeriod === option.value ? 'period-chip-active' : ''}`}
+                onClick={() => setSelectedPeriod(option.value)}
               >
-                <div style={{ fontWeight: 'bold', color: 'var(--accent-color)' }}>{res.symbol}</div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                  {res.name} <span style={{ opacity: 0.6 }}>({res.exchange})</span>
-                </div>
-              </div>
+                {option.label}
+              </button>
             ))}
           </div>
+
+          {showDropdown && searchResults.length > 0 && (
+            <div className="autocomplete-dropdown glass-panel">
+              {searchResults.map((res, idx) => (
+                <div key={idx} className="dropdown-item" onClick={() => handleAnalyze(res.symbol)}>
+                  <div style={{ fontWeight: 'bold', color: 'var(--accent-color)' }}>{res.symbol}</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                    {res.name} <span style={{ opacity: 0.6 }}>({res.exchange})</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {recentSearches.length > 0 && (
+          <div className="recent-searches">
+            <div className="recent-searches-label">
+              <Clock3 size={16} />
+              Recent
+            </div>
+            <div className="recent-searches-list">
+              {recentSearches.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className="recent-search-chip"
+                  onClick={() => handleAnalyze(item)}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
-      </div>
+      </section>
 
       {error && (
-        <div className="glass-panel" style={{ border: '1px solid rgba(239, 68, 68, 0.5)', textAlign: 'center', marginBottom: '2rem' }}>
+        <div
+          className="glass-panel"
+          style={{ border: '1px solid rgba(239, 68, 68, 0.5)', textAlign: 'center', marginBottom: '2rem' }}
+        >
           <p style={{ color: 'var(--danger-color)' }}>{error}</p>
         </div>
       )}
 
       {analysis ? (
-        <Dashboard data={analysis} />
+        <Dashboard data={analysis} onAnalyzeTicker={handleAnalyze} />
       ) : (
-        !loading && defaultSuggestions.length > 0 && (
+        !loading &&
+        defaultSuggestions.length > 0 && (
           <div className="suggestions-panel glass-panel">
             <h2>Stock Suggestions</h2>
-            <p>Don't know what to analyze? Try one of these fundamentally strong Indian candidates:</p>
+            <p>Don&apos;t know what to analyze? Try one of these fundamentally strong Indian candidates:</p>
             <div className="suggestion-cards">
               {defaultSuggestions.map((sug, idx) => (
-                <div 
-                  key={idx} 
-                  className="glass-panel suggestion-card"
-                  onClick={() => handleAnalyze(sug.ticker)}
-                >
+                <div key={idx} className="glass-panel suggestion-card" onClick={() => handleAnalyze(sug.ticker)}>
                   <h3>{sug.ticker}</h3>
                   <p style={{ fontSize: '0.9rem' }}>{sug.justification}</p>
                 </div>
@@ -153,6 +230,10 @@ function App() {
             </div>
           </div>
         )
+      )}
+
+      {isSearching && ticker.length >= 2 && (
+        <p style={{ marginTop: '1rem', textAlign: 'center' }}>Searching symbols...</p>
       )}
     </div>
   );

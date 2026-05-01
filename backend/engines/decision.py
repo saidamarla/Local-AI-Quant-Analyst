@@ -21,6 +21,13 @@ def generate_decision(tech: dict, fund: dict, sent: dict, inst: dict) -> dict:
         recommendation = "BUY"
     elif score <= -1.5:
         recommendation = "SELL"
+
+    confidence = min(100, int((abs(score) / 5.0) * 100))
+    risk_level = "Medium"
+    if tech_sig == "Bearish" and fund_sig == "Bearish":
+        risk_level = "High"
+    elif tech_sig == "Bullish" and fund_sig == "Bullish" and sent_sig != "Bearish":
+        risk_level = "Low"
         
     # Generate Reasoning (150-250 words)
     reasoning_parts = []
@@ -82,5 +89,8 @@ def generate_decision(tech: dict, fund: dict, sent: dict, inst: dict) -> dict:
             "fundamental": fund_sig,
             "sentiment": sent_sig,
             "institutional": inst_sig
-        }
+        },
+        "confidence": confidence,
+        "risk_level": risk_level,
+        "score": score
     }

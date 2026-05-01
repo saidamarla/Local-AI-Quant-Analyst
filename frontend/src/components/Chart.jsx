@@ -1,16 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { createChart } from 'lightweight-charts';
 
 const Chart = ({ data }) => {
   const chartContainerRef = useRef();
   const chartRef = useRef();
-  const [errorMsg, setErrorMsg] = useState(null);
 
   useEffect(() => {
     if (!chartContainerRef.current || !data || data.length === 0) return;
 
     try {
-      // Create Chart
       const chart = createChart(chartContainerRef.current, {
         layout: {
           background: { type: 'solid', color: '#131722' },
@@ -32,7 +30,6 @@ const Chart = ({ data }) => {
 
       chartRef.current = chart;
 
-      // Add Candlestick Series
       const candlestickSeries = chart.addCandlestickSeries({
         upColor: '#26a69a',
         downColor: '#ef5350',
@@ -41,7 +38,6 @@ const Chart = ({ data }) => {
         wickDownColor: '#ef5350',
       });
 
-      // Add Volume Series
       const volumeSeries = chart.addHistogramSeries({
         color: '#26a69a',
         priceFormat: {
@@ -54,7 +50,6 @@ const Chart = ({ data }) => {
         },
       });
 
-      // Add Simple Moving Averages
       const sma50Series = chart.addLineSeries({
         color: '#f59e0b',
         lineWidth: 2,
@@ -67,11 +62,9 @@ const Chart = ({ data }) => {
         title: '200 SMA',
       });
 
-      // Process Data
       const uniqueData = [];
       const seenTimes = new Set();
       
-      // Sort and filter duplicates
       const sortedData = [...data].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
       
       sortedData.forEach(d => {
@@ -84,7 +77,6 @@ const Chart = ({ data }) => {
       const cData = [];
       const vData = [];
       
-      // Simple SMA calculation for visual overlay
       const calculateSMA = (period, data) => {
         const sma = [];
         for (let i = period - 1; i < data.length; i++) {
@@ -117,20 +109,16 @@ const Chart = ({ data }) => {
 
       chart.timeScale().fitContent();
 
-      // Cleanup
       return () => {
         chart.remove();
       };
     } catch (err) {
       console.error("Chart Error:", err);
-      setErrorMsg(err.toString());
     }
   }, [data]);
 
   return (
-    <div style={{ width: '100%', height: '100%', position: 'absolute', top: 0, left: 0 }} ref={chartContainerRef}>
-      {errorMsg && <div style={{ color: 'red', padding: '20px' }}>Chart Error: {errorMsg}</div>}
-    </div>
+    <div style={{ width: '100%', height: '100%', position: 'absolute', top: 0, left: 0 }} ref={chartContainerRef} />
   );
 };
 

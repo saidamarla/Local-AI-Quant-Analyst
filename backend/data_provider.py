@@ -13,11 +13,22 @@ FMP_API_KEY = os.getenv("FMP_API_KEY")
 MARKETAUX_API_KEY = os.getenv("MARKETAUX_API_KEY")
 EODHD_API_KEY = os.getenv("EODHD_API_KEY")
 
-def fetch_price_data(ticker: str) -> pd.DataFrame:
+PERIOD_TO_YF_RANGE = {
+    "1mo": "1mo",
+    "3mo": "3mo",
+    "6mo": "6mo",
+    "1y": "1y",
+    "2y": "2y",
+}
+
+
+def fetch_price_data(ticker: str, period: str = "1y") -> pd.DataFrame:
     """
     Fetches historical OHLCV data. 
     Prefers AlphaVantage if key exists, otherwise falls back to yfinance (which supports Indian stocks via .NS/.BO).
     """
+    normalized_period = PERIOD_TO_YF_RANGE.get(period, "1y")
+
     if ALPHAVANTAGE_API_KEY and ALPHAVANTAGE_API_KEY != 'your_alphavantage_key_here':
         # Example using AlphaVantage Daily
         # Note: AlphaVantage requires .BSE or .TRT for Indian stocks in some cases, or .BOM
@@ -35,7 +46,7 @@ def fetch_price_data(ticker: str) -> pd.DataFrame:
         
     # Fallback to yfinance
     stock = yf.Ticker(ticker)
-    df = stock.history(period="1y")
+    df = stock.history(period=normalized_period)
     return df
 
 def fetch_fundamentals(ticker: str) -> dict:
@@ -88,11 +99,26 @@ def fetch_news(ticker: str) -> list:
             data = resp.json()
             news = []
             for item in data.get('data', []):
-                news.append({'title': item.get('title', '')})
+                news.append({
+                    'title': item.get('title', ''),
+                    'source': item.get('source', ''),
+                    'published_at': item.get('published_at', ''),
+                    'url': item.get('url', '')
+                })
             return news
 
     # Fallback to yfinance
-    return yf.Ticker(ticker).news
+    raw_news = yf.Ticker(ticker).news or []
+    normalized = []
+    for item in raw_news:
+        content = item.get('content', {}) if isinstance(item, dict) else {}
+        normalized.append({
+            'title': item.get('title') or content.get('title', ''),
+            'source': item.get('publisher') or content.get('provider', {}).get('displayName', ''),
+            'published_at': item.get('providerPublishTime') or content.get('pubDate', ''),
+            'url': item.get('link') or content.get('canonicalUrl', {}).get('url', '')
+        })
+    return normalized
 
 def fetch_institutional_fii_dii() -> dict:
     """
