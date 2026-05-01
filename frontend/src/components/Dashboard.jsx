@@ -75,7 +75,19 @@ const Dashboard = ({ data }) => {
 
       {/* Column 2: Chart & Details */}
       <div className="chart-col">
-        <div className="glass-panel" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+        <div className="glass-panel" style={{ height: 'fit-content', display: 'flex', flexDirection: 'column', marginBottom: '2rem' }}>
+          <h3 style={{ marginBottom: '1rem', color: 'var(--accent-color)' }}>Key Fundamentals</h3>
+          <div className="signals-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
+            {Object.entries(fundamental.metrics).map(([key, data]) => (
+              <div key={key} className="signal-item" title={data.explanation}>
+                <span className="signal-label" style={{ fontSize: '0.75rem' }}>{key}</span>
+                <span className="signal-value" style={{ fontSize: '1rem' }}>{data.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="glass-panel" style={{ height: '600px', display: 'flex', flexDirection: 'column' }}>
           <h3 style={{ marginBottom: '1rem', color: 'var(--accent-color)' }}>Graphical Representation</h3>
           <p style={{ marginBottom: '1rem', color: 'var(--text-secondary)' }}>{graphical_description}</p>
           <div className="chart-container" style={{ flexGrow: 1, minHeight: '400px' }}>
