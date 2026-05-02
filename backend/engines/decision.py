@@ -22,7 +22,7 @@ def generate_decision(tech: dict, fund: dict, sent: dict, inst: dict) -> dict:
     elif score <= -1.5:
         recommendation = "SELL"
 
-    confidence = min(100, int((abs(score) / 5.0) * 100))
+    confidence = min(95, max(45, int((abs(score) / 5.0) * 100) if recommendation != "HOLD" else 55))
     risk_level = "Medium"
     if tech_sig == "Bearish" and fund_sig == "Bearish":
         risk_level = "High"
@@ -76,6 +76,7 @@ def generate_decision(tech: dict, fund: dict, sent: dict, inst: dict) -> dict:
         reasoning_parts.append("The uniform alignment across analytical dimensions solidifies the final verdict.")
 
     reasoning = " ".join(reasoning_parts)
+    short_reason = f"{tech_sig} technicals, {fund_sig.lower()} fundamentals, {sent_sig.lower()} sentiment, and {inst_sig.lower()} institutional signal produce a {recommendation} call."
     
     # Graphic Description
     graphic_desc = f"Visuals support this {recommendation}. The candlestick chart alongside the 50-day and 200-day Moving Averages illustrates the current trend context. RSI and MACD sub-charts confirm the {tech_sig.lower()} momentum, while volume bars validate recent accumulation or distribution phases."
@@ -83,6 +84,7 @@ def generate_decision(tech: dict, fund: dict, sent: dict, inst: dict) -> dict:
     return {
         "recommendation": recommendation,
         "reasoning": reasoning,
+        "short_reason": short_reason,
         "graphical_description": graphic_desc,
         "signals": {
             "technical": tech_sig,

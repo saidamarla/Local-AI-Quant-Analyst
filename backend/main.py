@@ -13,6 +13,7 @@ from engines.fundamental import analyze_fundamental
 from engines.sentiment import analyze_sentiment
 from engines.institutional import analyze_institutional
 from engines.decision import generate_decision
+from engines.forecast import generate_forecast
 
 app = FastAPI(title="Local Stock Market Analysis API")
 
@@ -76,17 +77,84 @@ class AnalysisResponse(BaseModel):
     snapshot: dict
     selected_period: str
     headlines: list
+    forecast: dict
+    suggestion_tile: dict
 
 
 PERIOD_WINDOWS = {
+    "1mo": 30,
     "3mo": 90,
     "6mo": 180,
     "1y": 365,
     "2y": 730,
 }
 
+NSE_FALLBACK_STOCKS = [
+    {"symbol": "RELIANCE.NS", "name": "Reliance Industries Ltd", "exchange": "NSE"},
+    {"symbol": "TCS.NS", "name": "Tata Consultancy Services Ltd", "exchange": "NSE"},
+    {"symbol": "HDFCBANK.NS", "name": "HDFC Bank Ltd", "exchange": "NSE"},
+    {"symbol": "INFY.NS", "name": "Infosys Ltd", "exchange": "NSE"},
+    {"symbol": "ICICIBANK.NS", "name": "ICICI Bank Ltd", "exchange": "NSE"},
+    {"symbol": "SBIN.NS", "name": "State Bank of India", "exchange": "NSE"},
+    {"symbol": "BHARTIARTL.NS", "name": "Bharti Airtel Ltd", "exchange": "NSE"},
+    {"symbol": "ITC.NS", "name": "ITC Ltd", "exchange": "NSE"},
+    {"symbol": "LT.NS", "name": "Larsen and Toubro Ltd", "exchange": "NSE"},
+    {"symbol": "HINDUNILVR.NS", "name": "Hindustan Unilever Ltd", "exchange": "NSE"},
+    {"symbol": "KOTAKBANK.NS", "name": "Kotak Mahindra Bank Ltd", "exchange": "NSE"},
+    {"symbol": "AXISBANK.NS", "name": "Axis Bank Ltd", "exchange": "NSE"},
+    {"symbol": "BAJFINANCE.NS", "name": "Bajaj Finance Ltd", "exchange": "NSE"},
+    {"symbol": "ASIANPAINT.NS", "name": "Asian Paints Ltd", "exchange": "NSE"},
+    {"symbol": "MARUTI.NS", "name": "Maruti Suzuki India Ltd", "exchange": "NSE"},
+    {"symbol": "SUNPHARMA.NS", "name": "Sun Pharmaceutical Industries Ltd", "exchange": "NSE"},
+    {"symbol": "TITAN.NS", "name": "Titan Company Ltd", "exchange": "NSE"},
+    {"symbol": "ULTRACEMCO.NS", "name": "UltraTech Cement Ltd", "exchange": "NSE"},
+    {"symbol": "WIPRO.NS", "name": "Wipro Ltd", "exchange": "NSE"},
+    {"symbol": "HCLTECH.NS", "name": "HCL Technologies Ltd", "exchange": "NSE"},
+]
 
-def build_snapshot(df, info: dict) -> dict:
+NSE_SECTORS = {
+    "RELIANCE.NS": "Energy",
+    "TCS.NS": "Information Technology",
+    "HDFCBANK.NS": "Financial Services",
+    "INFY.NS": "Information Technology",
+    "ICICIBANK.NS": "Financial Services",
+    "SBIN.NS": "Financial Services",
+    "BHARTIARTL.NS": "Telecommunication",
+    "ITC.NS": "FMCG",
+    "LT.NS": "Construction",
+    "HINDUNILVR.NS": "FMCG",
+    "KOTAKBANK.NS": "Financial Services",
+    "AXISBANK.NS": "Financial Services",
+    "BAJFINANCE.NS": "Financial Services",
+    "ASIANPAINT.NS": "Consumer Durables",
+    "MARUTI.NS": "Automobile",
+    "SUNPHARMA.NS": "Healthcare",
+    "TITAN.NS": "Consumer Durables",
+    "ULTRACEMCO.NS": "Construction Materials",
+    "WIPRO.NS": "Information Technology",
+    "HCLTECH.NS": "Information Technology",
+}
+
+
+def normalize_nse_ticker(ticker: str) -> str:
+    symbol = ticker.strip().upper()
+    if not symbol:
+        raise HTTPException(status_code=400, detail="Enter an NSE stock symbol.")
+    if symbol.endswith(".NS"):
+        return symbol
+    if "." in symbol:
+        raise HTTPException(status_code=400, detail="Only NSE stocks are supported. Use symbols like RELIANCE or RELIANCE.NS.")
+    return f"{symbol}.NS"
+
+
+def sector_for_ticker(ticker: str, info: dict) -> str:
+    sector = info.get("sector") or info.get("industry")
+    if sector and sector != "Unknown":
+        return sector
+    return NSE_SECTORS.get(ticker.upper(), "Unknown")
+
+
+def build_snapshot(df, info: dict, ticker: str) -> dict:
     if df is None or df.empty:
         return {}
 
@@ -123,8 +191,18 @@ def build_snapshot(df, info: dict) -> dict:
         "avg_volume_20d": round(float(df["Volume"].tail(20).mean()), 0) if "Volume" in df else 0,
         "annualized_volatility_pct": round(float(annualized_volatility), 2),
         "risk_level": risk_level,
-        "sector": info.get("sector", "Unknown"),
+        "sector": sector_for_ticker(ticker, info),
     }
+
+
+def enrich_fundamental_fallback(info: dict, df: pd.DataFrame, ticker: str) -> dict:
+    enriched = dict(info or {})
+    if df is not None and not df.empty:
+        enriched.setdefault("fiftyTwoWeekHigh", float(df["High"].tail(252).max()))
+        enriched.setdefault("fiftyTwoWeekLow", float(df["Low"].tail(252).min()))
+    enriched.setdefault("sector", sector_for_ticker(ticker, enriched))
+    enriched.setdefault("fundamentalDataSource", "Yahoo Finance / NSE price fallback")
+    return enriched
 
 
 def filter_price_window(df: pd.DataFrame, period: str) -> pd.DataFrame:
@@ -138,15 +216,16 @@ def filter_price_window(df: pd.DataFrame, period: str) -> pd.DataFrame:
 async def analyze_stock(ticker: str, period: str = Query(default="1y")):
     try:
         from data_provider import fetch_price_data, fetch_fundamentals, fetch_news
+        nse_ticker = normalize_nse_ticker(ticker)
         
         # Fetch Data via APIs
         normalized_period = period.lower()
         if normalized_period not in PERIOD_WINDOWS:
             normalized_period = "1y"
 
-        df = fetch_price_data(ticker, "2y")
+        df = fetch_price_data(nse_ticker, "2y")
         if df is None or df.empty:
-            raise HTTPException(status_code=404, detail="No historical data found for ticker.")
+            raise HTTPException(status_code=404, detail="No historical NSE data found for ticker.")
         chart_df = filter_price_window(df, normalized_period)
             
         # Format price data for frontend charting
@@ -162,10 +241,11 @@ async def analyze_stock(ticker: str, period: str = Query(default="1y")):
             })
             
         # Get info for fundamentals and institutional
-        info = fetch_fundamentals(ticker)
+        info = fetch_fundamentals(nse_ticker)
+        info = enrich_fundamental_fallback(info, df, nse_ticker)
         
         # Get news for sentiment
-        news = fetch_news(ticker)
+        news = fetch_news(nse_ticker)
         
         # Run Engines
         tech_analysis = analyze_technical(df)
@@ -175,7 +255,30 @@ async def analyze_stock(ticker: str, period: str = Query(default="1y")):
         
         # Generate Decision
         decision = generate_decision(tech_analysis, fund_analysis, sent_analysis, inst_analysis)
-        snapshot = build_snapshot(df, info)
+        forecast = generate_forecast(df, decision["recommendation"], decision["score"], decision["risk_level"])
+        trade_plan = forecast.get("trade_plan", {})
+        snapshot = build_snapshot(df, info, nse_ticker)
+        suggestion_tile = {
+            "ticker": nse_ticker,
+            "sector": snapshot.get("sector"),
+            "action": decision["recommendation"],
+            "confidence": decision["confidence"],
+            "risk_level": decision["risk_level"],
+            "score": decision["score"],
+            "last_close": snapshot.get("last_close"),
+            "target_price": forecast.get("target_price"),
+            "stop_loss": forecast.get("stop_loss"),
+            "entry_low": trade_plan.get("entry_low"),
+            "entry_high": trade_plan.get("entry_high"),
+            "target_1": trade_plan.get("target_1"),
+            "target_2": trade_plan.get("target_2"),
+            "risk_reward": trade_plan.get("risk_reward"),
+            "plan_type": trade_plan.get("plan_type"),
+            "expected_return_pct": forecast.get("expected_return_pct"),
+            "forecast_direction": forecast.get("direction"),
+            "horizon": forecast.get("horizon"),
+            "reason": decision.get("short_reason", decision["reasoning"][:160]),
+        }
         headlines = [
             {
                 "title": item.get("title", ""),
@@ -188,7 +291,7 @@ async def analyze_stock(ticker: str, period: str = Query(default="1y")):
         ]
 
         return {
-            "ticker": ticker.upper(),
+            "ticker": nse_ticker,
             "recommendation": decision["recommendation"],
             "reasoning": decision["reasoning"],
             "graphical_description": decision["graphical_description"],
@@ -203,6 +306,8 @@ async def analyze_stock(ticker: str, period: str = Query(default="1y")):
             "snapshot": snapshot,
             "selected_period": normalized_period,
             "headlines": headlines,
+            "forecast": forecast,
+            "suggestion_tile": suggestion_tile,
         }
 
     except HTTPException:
@@ -236,22 +341,42 @@ async def search_ticker(q: str):
     import requests
     if not q:
         return {"results": []}
+    normalized_query = q.strip().upper()
     url = f"https://query2.finance.yahoo.com/v1/finance/search?q={q}&quotesCount=8&newsCount=0"
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
     try:
         resp = requests.get(url, headers=headers, timeout=5)
         data = resp.json()
         results = []
+        seen = set()
         for quote in data.get('quotes', []):
-            if quote.get('quoteType') in ['EQUITY', 'ETF', 'MUTUALFUND']:
+            symbol = (quote.get('symbol') or '').upper()
+            exchange = (quote.get('exchange') or '').upper()
+            exchange_display = quote.get('exchDisp', quote.get('exchange', ''))
+            is_nse_equity = (
+                quote.get('quoteType') == 'EQUITY'
+                and symbol.endswith('.NS')
+                and exchange in ['NSI', 'NSE']
+            )
+            if is_nse_equity and symbol not in seen:
+                seen.add(symbol)
                 results.append({
-                    "symbol": quote.get('symbol'),
+                    "symbol": symbol,
                     "name": quote.get('shortname', quote.get('longname', '')),
-                    "exchange": quote.get('exchDisp', quote.get('exchange', ''))
+                    "exchange": exchange_display or "NSE"
                 })
+        for stock in NSE_FALLBACK_STOCKS:
+            haystack = f"{stock['symbol']} {stock['name']}".upper()
+            if normalized_query in haystack and stock["symbol"] not in seen:
+                seen.add(stock["symbol"])
+                results.append(stock)
         return {"results": results}
     except Exception as e:
-        return {"results": []}
+        results = [
+            stock for stock in NSE_FALLBACK_STOCKS
+            if normalized_query in f"{stock['symbol']} {stock['name']}".upper()
+        ]
+        return {"results": results[:8]}
 
 # ============== WATCHLIST ENDPOINTS ==============
 @app.get("/watchlist")

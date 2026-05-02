@@ -120,8 +120,13 @@ p {
   margin-bottom: 1rem;
 }
 
-.search-input {
+.search-input-wrap {
+  position: relative;
   flex: 1;
+  min-width: 0;
+}
+
+.search-input {
   width: 100%;
   padding: 1rem 1.5rem;
   border-radius: 9999px;
@@ -240,6 +245,52 @@ p {
   text-align: center;
   width: 100%;
   text-transform: uppercase;
+}
+
+.suggestion-tile {
+  border-color: rgba(96, 165, 250, 0.24);
+}
+
+.suggestion-tile-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 180px);
+  gap: 1rem;
+  align-items: start;
+  margin-bottom: 1rem;
+}
+
+.suggestion-tile .rec-badge {
+  font-size: 1.45rem;
+  padding: 0.75rem 1rem;
+}
+
+.suggestion-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.suggestion-tile-grid > div {
+  min-height: 76px;
+  padding: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.suggestion-tile-grid strong {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-reason {
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 1rem;
 }
 
 .rec-buy {
@@ -366,7 +417,7 @@ p {
 
 .autocomplete-dropdown {
   position: absolute;
-  top: 100%;
+  top: calc(100% + 0.5rem);
   left: 0;
   width: 100%;
   max-height: 300px;
@@ -380,6 +431,10 @@ p {
 }
 
 .dropdown-item {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  color: var(--text-primary);
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
   cursor: pointer;
@@ -432,6 +487,35 @@ p {
 
 .factor-detail-row {
   margin-bottom: 0.4rem;
+}
+
+.indicator-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.indicator-symbol {
+  width: 42px;
+  min-width: 42px;
+  height: 28px;
+  border-radius: 0.4rem;
+  border: 1px solid rgba(96, 165, 250, 0.36);
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--accent-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.indicator-group {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  margin-top: 0.15rem;
 }
 
 .quick-action-group {
@@ -554,6 +638,11 @@ p {
   }
 
   .portfolio-inline-form {
+    grid-template-columns: 1fr;
+  }
+
+  .suggestion-tile-header,
+  .suggestion-tile-grid {
     grid-template-columns: 1fr;
   }
 }

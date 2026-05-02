@@ -1,12 +1,26 @@
 def analyze_fundamental(info: dict) -> dict:
-    if not info:
-        return {"error": "No fundamental data available"}
+    if info is None:
+        info = {}
     
     # Extract metrics safely
     pe_ratio = info.get('trailingPE') or info.get('forwardPE', 0)
     eps = info.get('trailingEps') or info.get('forwardEps', 0)
     debt_to_equity = info.get('debtToEquity', 0)
     sector = info.get('sector', 'Unknown')
+    revenue = info.get('revenue')
+    net_income = info.get('netIncome')
+
+    def money_value(value):
+        if not value:
+            return "N/A"
+        abs_value = abs(value)
+        if abs_value >= 1e12:
+            return f"{value / 1e12:.2f}T"
+        if abs_value >= 1e9:
+            return f"{value / 1e9:.2f}B"
+        if abs_value >= 1e7:
+            return f"{value / 1e7:.2f}Cr"
+        return f"{value:.2f}"
     
     # Evaluate P/E
     pe_signal = "Neutral"
@@ -14,8 +28,6 @@ def analyze_fundamental(info: dict) -> dict:
         pe_signal = "Bullish (Undervalued)"
     elif pe_ratio > 30:
         pe_signal = "Bearish (Overvalued)"
-    elif pe_ratio <= 0:
-        pe_signal = "Bearish (Negative Earnings)"
         
     # Evaluate EPS growth (proxy using absolute EPS for simplicity if growth isn't directly available)
     eps_signal = "Neutral"
@@ -53,12 +65,22 @@ def analyze_fundamental(info: dict) -> dict:
             "P/E Ratio": {
                 "value": f"{pe_ratio:.2f}" if pe_ratio else "N/A",
                 "signal": pe_signal,
-                "explanation": f"A P/E of {pe_ratio:.2f} suggests the stock is {pe_signal.split(' ')[0].lower()}."
+                "explanation": f"A P/E of {pe_ratio:.2f} suggests the stock is {pe_signal.split(' ')[0].lower()}." if pe_ratio else "P/E is unavailable from the free data source."
             },
             "EPS": {
                 "value": f"{eps:.2f}" if eps else "N/A",
                 "signal": eps_signal,
-                "explanation": f"Earnings per share is {'positive' if eps > 0 else 'negative'}, indicating {eps_signal.lower()} profitability."
+                "explanation": f"Earnings per share is {'positive' if eps > 0 else 'negative'}, indicating {eps_signal.lower()} profitability." if eps else "EPS is unavailable from the free data source."
+            },
+            "Revenue": {
+                "value": money_value(revenue),
+                "signal": "Neutral",
+                "explanation": "Latest reported revenue from Stoxim financials when available."
+            },
+            "Net Income": {
+                "value": money_value(net_income),
+                "signal": "Bullish" if net_income and net_income > 0 else "Bearish" if net_income and net_income < 0 else "Neutral",
+                "explanation": "Latest reported profit after tax / net income from Stoxim financials when available."
             },
             "Debt-to-Equity": {
                 "value": f"{debt_to_equity:.2f}%" if debt_to_equity else "N/A",
@@ -89,6 +111,21 @@ def analyze_fundamental(info: dict) -> dict:
                 "value": f"{info.get('fiftyTwoWeekLow', 0):.2f}" if info.get('fiftyTwoWeekLow') else "N/A",
                 "signal": "Neutral",
                 "explanation": "Lowest price over the last year."
+            },
+            "Data Source": {
+                "value": info.get("fundamentalDataSource", "Price fallback"),
+                "signal": "Neutral",
+                "explanation": "Fundamental fields use free sources; unavailable values are safely shown as N/A."
+            },
+            "ISIN": {
+                "value": info.get("isin", "N/A"),
+                "signal": "Neutral",
+                "explanation": "ISIN used for Stoxim financial lookup."
+            },
+            "Reporting Period": {
+                "value": info.get("period", "N/A"),
+                "signal": "Neutral",
+                "explanation": "Latest reporting period returned by the financial data source."
             }
         },
         "sector": sector,

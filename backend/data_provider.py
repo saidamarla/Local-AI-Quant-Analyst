@@ -16,6 +16,30 @@ FINNHUB_API_KEY = os.getenv("FINNHUB_API_KEY")
 FMP_API_KEY = os.getenv("FMP_API_KEY")
 MARKETAUX_API_KEY = os.getenv("MARKETAUX_API_KEY")
 EODHD_API_KEY = os.getenv("EODHD_API_KEY")
+STOXIM_API_KEY = os.getenv("STOXIM_API_KEY")
+
+NSE_ISIN_MAP = {
+    "RELIANCE.NS": "INE002A01018",
+    "TCS.NS": "INE467B01029",
+    "HDFCBANK.NS": "INE040A01034",
+    "INFY.NS": "INE009A01021",
+    "ICICIBANK.NS": "INE090A01021",
+    "SBIN.NS": "INE062A01020",
+    "BHARTIARTL.NS": "INE397D01024",
+    "ITC.NS": "INE154A01025",
+    "LT.NS": "INE018A01030",
+    "HINDUNILVR.NS": "INE030A01027",
+    "KOTAKBANK.NS": "INE237A01028",
+    "AXISBANK.NS": "INE238A01034",
+    "BAJFINANCE.NS": "INE296A01024",
+    "ASIANPAINT.NS": "INE021A01026",
+    "MARUTI.NS": "INE585B01010",
+    "SUNPHARMA.NS": "INE044A01036",
+    "TITAN.NS": "INE280A01028",
+    "ULTRACEMCO.NS": "INE481G01011",
+    "WIPRO.NS": "INE075A01022",
+    "HCLTECH.NS": "INE860A01027",
+}
 
 PERIOD_TO_YF_RANGE = {
     "1mo": "1mo",
@@ -28,7 +52,92 @@ PERIOD_TO_YF_RANGE = {
 
 def _normalize_ticker(ticker: str) -> str:
     ticker = ticker.strip().upper()
-    return ticker if "." in ticker else f"{ticker}.NS"
+    if ticker.endswith(".NS"):
+        return ticker
+    if "." in ticker:
+        raise ValueError("Only NSE tickers ending in .NS are supported.")
+    return f"{ticker}.NS"
+
+
+def _safe_number(value):
+    if value in (None, ""):
+        return None
+    if isinstance(value, (int, float)):
+        return value
+    try:
+        return float(str(value).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def _first_present(data: dict, keys: list):
+    for key in keys:
+        if key in data and data[key] not in (None, ""):
+            return data[key]
+    return None
+
+
+def _latest_record(payload):
+    data = payload.get("data", payload) if isinstance(payload, dict) else payload
+    if isinstance(data, list):
+        return data[0] if data else {}
+    if isinstance(data, dict):
+        for key in ["financials", "results", "records", "annual", "quarterly"]:
+            records = data.get(key)
+            if isinstance(records, list) and records:
+                return {**data, **records[0]}
+        return data
+    return {}
+
+
+def _stoxim_isin_for_ticker(ticker: str, info: dict = None) -> str:
+    symbol = _normalize_ticker(ticker)
+    if info:
+        isin = info.get("isin") or info.get("ISIN")
+        if isin:
+            return isin
+    return NSE_ISIN_MAP.get(symbol, "")
+
+
+def _fetch_stoxim_financials(ticker: str, base_info: dict = None) -> dict:
+    isin = _stoxim_isin_for_ticker(ticker, base_info)
+    if not STOXIM_API_KEY or not isin:
+        return {}
+
+    url = f"https://api.stoxim.in/v1/financials/{isin}"
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "Mozilla/5.0",
+        "X-API-Key": STOXIM_API_KEY,
+    }
+    try:
+        response = requests.get(url, headers=headers, timeout=15)
+        response.raise_for_status()
+        record = _latest_record(response.json())
+    except Exception:
+        return {}
+
+    revenue = _safe_number(_first_present(record, ["revenue", "total_revenue", "sales", "total_income"]))
+    net_income = _safe_number(_first_present(record, ["net_income", "net_profit", "profit_after_tax", "pat"]))
+    eps = _safe_number(_first_present(record, ["earnings_per_share", "eps", "diluted_eps", "basic_eps"]))
+    total_debt = _safe_number(_first_present(record, ["total_debt", "borrowings", "debt"]))
+    equity = _safe_number(_first_present(record, ["total_equity", "shareholders_equity", "net_worth"]))
+    debt_to_equity = (total_debt / equity * 100) if total_debt is not None and equity else None
+
+    normalized = {
+        "isin": isin,
+        "companyName": _first_present(record, ["company_name", "companyName", "name"]),
+        "period": _first_present(record, ["period", "fiscal_period", "reporting_period", "year"]),
+        "revenue": revenue,
+        "netIncome": net_income,
+        "trailingEps": eps,
+        "debtToEquity": debt_to_equity,
+        "totalDebt": total_debt,
+        "totalEquity": equity,
+        "sector": _first_present(record, ["sector", "industry"]),
+        "fundamentalDataSource": "Stoxim financials",
+    }
+    return {key: value for key, value in normalized.items() if value not in (None, "")}
 
 
 def _fetch_yahoo_chart(ticker: str, period: str) -> pd.DataFrame:
@@ -111,8 +220,12 @@ def fetch_price_data(ticker: str, period: str = "1y") -> pd.DataFrame:
 def fetch_fundamentals(ticker: str) -> dict:
     """
     Fetches fundamental data.
-    Prefers FinancialModelingPrep or Finnhub. Falls back to yfinance.
+    Prefers Stoxim by ISIN, then FinancialModelingPrep/Finnhub. Falls back to yfinance.
     """
+    stoxim_info = _fetch_stoxim_financials(ticker)
+    if stoxim_info:
+        return stoxim_info
+
     if FMP_API_KEY and FMP_API_KEY != 'your_financialmodelingprep_key_here':
         url = f"https://financialmodelingprep.com/api/v3/profile/{ticker}?apikey={FMP_API_KEY}"
         resp = requests.get(url)
@@ -147,9 +260,15 @@ def fetch_fundamentals(ticker: str) -> dict:
 
     # Fallback to yfinance
     try:
-        return yf.Ticker(_normalize_ticker(ticker)).info
+        info = yf.Ticker(_normalize_ticker(ticker)).info
     except Exception:
         return {}
+
+    stoxim_info = _fetch_stoxim_financials(ticker, info)
+    if stoxim_info:
+        return {**info, **stoxim_info}
+
+    return info
 
 def fetch_news(ticker: str) -> list:
     """

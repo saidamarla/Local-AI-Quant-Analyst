@@ -9,6 +9,8 @@ const signalColor = (value) => {
 };
 
 const snapshotNumber = (value, suffix = '') => (typeof value === 'number' ? `${value}${suffix}` : 'N/A');
+const rangeNumber = (low, high) =>
+  typeof low === 'number' && typeof high === 'number' ? `${low} - ${high}` : 'N/A';
 
 const Dashboard = ({ data, onAnalyzeTicker }) => {
   const {
@@ -27,7 +29,10 @@ const Dashboard = ({ data, onAnalyzeTicker }) => {
     score,
     selected_period,
     headlines,
+    forecast,
+    suggestion_tile,
   } = data || {};
+  const tradePlan = forecast?.trade_plan || {};
 
   const [watchlistMessage, setWatchlistMessage] = React.useState('');
   const [portfolioMessage, setPortfolioMessage] = React.useState('');
@@ -123,11 +128,63 @@ const Dashboard = ({ data, onAnalyzeTicker }) => {
   return (
     <div className="dashboard-grid">
       <div className="summary-col">
-        <div className="glass-panel">
-          <h2>{ticker} Analysis</h2>
-          <div className={`rec-badge ${badgeClass} mb-4`} style={{ marginBottom: '1.5rem' }}>
-            {recommendation}
+        <div className="glass-panel suggestion-tile">
+          <div className="suggestion-tile-header">
+            <div>
+              <span className="signal-label">Stock Suggestion</span>
+              <h2>{ticker}</h2>
+            </div>
+            <div className={`rec-badge ${badgeClass}`}>
+              {suggestion_tile?.action || recommendation}
+            </div>
           </div>
+
+          <div className="suggestion-tile-grid">
+            <div>
+              <span className="signal-label">Sector</span>
+              <strong>{suggestion_tile?.sector || snapshot?.sector || 'Unknown'}</strong>
+            </div>
+            <div>
+              <span className="signal-label">Last Close</span>
+              <strong>{snapshotNumber(suggestion_tile?.last_close ?? snapshot?.last_close)}</strong>
+            </div>
+            <div>
+              <span className="signal-label">Entry Zone</span>
+              <strong>{rangeNumber(suggestion_tile?.entry_low ?? tradePlan.entry_low, suggestion_tile?.entry_high ?? tradePlan.entry_high)}</strong>
+            </div>
+            <div>
+              <span className="signal-label">Stop Loss</span>
+              <strong>{snapshotNumber(suggestion_tile?.stop_loss ?? forecast?.stop_loss)}</strong>
+            </div>
+            <div>
+              <span className="signal-label">Target 1</span>
+              <strong>{snapshotNumber(suggestion_tile?.target_1 ?? tradePlan.target_1)}</strong>
+            </div>
+            <div>
+              <span className="signal-label">Target 2</span>
+              <strong>{snapshotNumber(suggestion_tile?.target_2 ?? tradePlan.target_2 ?? forecast?.target_price)}</strong>
+            </div>
+            <div>
+              <span className="signal-label">Risk Reward</span>
+              <strong>{typeof (suggestion_tile?.risk_reward ?? tradePlan.risk_reward) === 'number' ? `1:${suggestion_tile?.risk_reward ?? tradePlan.risk_reward}` : 'N/A'}</strong>
+            </div>
+            <div>
+              <span className="signal-label">Expected Move</span>
+              <strong style={{ color: (suggestion_tile?.expected_return_pct ?? 0) >= 0 ? 'var(--success-color)' : 'var(--danger-color)' }}>
+                {snapshotNumber(suggestion_tile?.expected_return_pct ?? forecast?.expected_return_pct, '%')}
+              </strong>
+            </div>
+            <div>
+              <span className="signal-label">Forecast</span>
+              <strong>{suggestion_tile?.forecast_direction || forecast?.direction || 'Sideways'}</strong>
+            </div>
+            <div>
+              <span className="signal-label">Horizon</span>
+              <strong>{suggestion_tile?.horizon || forecast?.horizon || '10-20 trading days'}</strong>
+            </div>
+          </div>
+
+          <p className="suggestion-reason">{suggestion_tile?.reason || reasoning}</p>
 
           <div className="meta-grid">
             <div className="glass-panel meta-card">
@@ -211,6 +268,59 @@ const Dashboard = ({ data, onAnalyzeTicker }) => {
         </div>
 
         <div className="factor-detail-grid">
+          {forecast && (
+            <div className="glass-panel factor-detail-card">
+              <div className="factor-detail-header">
+                <h3>Trading Plan</h3>
+                <span className="factor-signal-pill">{tradePlan.plan_type || forecast.confidence}</span>
+              </div>
+              <div className="factor-detail-list">
+                <div className="factor-detail-item">
+                  <div className="factor-detail-row">
+                    <span className="signal-label">Entry Zone</span>
+                    <strong>{rangeNumber(tradePlan.entry_low, tradePlan.entry_high)}</strong>
+                  </div>
+                  <p>Preferred price zone before acting on the current signal.</p>
+                </div>
+                <div className="factor-detail-item">
+                  <div className="factor-detail-row">
+                    <span className="signal-label">Targets</span>
+                    <strong>{snapshotNumber(tradePlan.target_1)} / {snapshotNumber(tradePlan.target_2)}</strong>
+                  </div>
+                  <p>Target 1 is the partial-booking level; Target 2 is the stretch forecast.</p>
+                </div>
+                <div className="factor-detail-item">
+                  <div className="factor-detail-row">
+                    <span className="signal-label">Risk Reward</span>
+                    <strong>{typeof tradePlan.risk_reward === 'number' ? `1:${tradePlan.risk_reward}` : 'N/A'}</strong>
+                  </div>
+                  <p>{tradePlan.summary || 'Risk reward is unavailable for the current setup.'}</p>
+                </div>
+                <div className="factor-detail-item">
+                  <div className="factor-detail-row">
+                    <span className="signal-label">Support</span>
+                    <strong>{snapshotNumber(forecast.support)}</strong>
+                  </div>
+                  <p>Nearest recent demand zone from the last 30 trading sessions.</p>
+                </div>
+                <div className="factor-detail-item">
+                  <div className="factor-detail-row">
+                    <span className="signal-label">Resistance</span>
+                    <strong>{snapshotNumber(forecast.resistance)}</strong>
+                  </div>
+                  <p>Nearest recent supply zone from the last 30 trading sessions.</p>
+                </div>
+                <div className="factor-detail-item">
+                  <div className="factor-detail-row">
+                    <span className="signal-label">Summary</span>
+                    <strong>{forecast.direction}</strong>
+                  </div>
+                  <p>{forecast.summary}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="glass-panel factor-detail-card">
             <div className="factor-detail-header">
               <h3>Quick Actions</h3>
@@ -258,10 +368,16 @@ const Dashboard = ({ data, onAnalyzeTicker }) => {
                 </span>
               </div>
               <div className="factor-detail-list">
-                {details.slice(0, 4).map(([key, item]) => (
+                {details.map(([key, item]) => (
                   <div key={key} className="factor-detail-item">
                     <div className="factor-detail-row">
-                      <span className="signal-label">{key}</span>
+                      <span className="indicator-name">
+                        {item?.symbol && <span className="indicator-symbol">{item.symbol}</span>}
+                        <span>
+                          <span className="signal-label">{key}</span>
+                          {item?.group && <span className="indicator-group">{item.group}</span>}
+                        </span>
+                      </span>
                       <strong>{item?.value}</strong>
                     </div>
                     <p>{item?.explanation}</p>

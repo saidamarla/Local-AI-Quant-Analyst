@@ -85,8 +85,14 @@ function App() {
   };
 
   const handleAnalyze = async (searchTicker) => {
-    const symbol = (searchTicker || ticker).trim().toUpperCase();
-    if (!symbol) return;
+    const rawSymbol = (searchTicker || ticker).trim().toUpperCase();
+    if (!rawSymbol) return;
+    const symbol = rawSymbol.endsWith('.NS') ? rawSymbol : rawSymbol.includes('.') ? rawSymbol : `${rawSymbol}.NS`;
+
+    if (!symbol.endsWith('.NS')) {
+      setError('Only NSE stocks are supported. Use symbols like RELIANCE, TCS, or INFY.');
+      return;
+    }
 
     setShowDropdown(false);
     setTicker(symbol);
@@ -126,28 +132,51 @@ function App() {
             <TrendingUp size={16} />
             Research Terminal
           </span>
-          <h2>Analyze any ticker with technical, fundamental, sentiment, and institutional context in one view.</h2>
-          <p>Search by company or symbol, switch chart history, and revisit recent names without retyping.</p>
+          <h2>Analyze NSE stocks with technical, fundamental, sentiment, and institutional context in one view.</h2>
+          <p>Search by NSE company or symbol, switch chart history, and revisit recent names without retyping.</p>
         </div>
 
         <div className="search-stack" ref={dropdownRef}>
           <div className="search-container">
-            <input
-              type="text"
-              className="search-input"
-              placeholder="Enter company name or ticker (e.g. Infosys, AAPL)"
-              value={ticker}
-              onChange={(e) => {
-                setTicker(e.target.value.toUpperCase());
-                setShowDropdown(true);
-              }}
-              onFocus={() => {
-                if (searchResults.length > 0) {
+            <div className="search-input-wrap">
+              <input
+                type="text"
+                className="search-input"
+                placeholder="Enter NSE company or symbol (e.g. Infosys, RELIANCE)"
+                value={ticker}
+                onChange={(e) => {
+                  setTicker(e.target.value.toUpperCase());
                   setShowDropdown(true);
-                }
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && handleAnalyze()}
-            />
+                }}
+                onFocus={() => {
+                  if (searchResults.length > 0) {
+                    setShowDropdown(true);
+                  }
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && handleAnalyze()}
+              />
+
+              {showDropdown && searchResults.length > 0 && (
+                <div className="autocomplete-dropdown glass-panel">
+                  {searchResults.map((res) => (
+                    <button
+                      key={res.symbol}
+                      type="button"
+                      className="dropdown-item"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        handleAnalyze(res.symbol);
+                      }}
+                    >
+                      <div style={{ fontWeight: 'bold', color: 'var(--accent-color)' }}>{res.symbol}</div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                        {res.name} <span style={{ opacity: 0.6 }}>({res.exchange})</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <button className="search-button" onClick={() => handleAnalyze()} disabled={loading || !ticker}>
               {loading ? <div className="loader"></div> : <Search size={20} />}
               <span>{loading ? 'Analyzing...' : 'Analyze'}</span>
@@ -167,18 +196,6 @@ function App() {
             ))}
           </div>
 
-          {showDropdown && searchResults.length > 0 && (
-            <div className="autocomplete-dropdown glass-panel">
-              {searchResults.map((res, idx) => (
-                <div key={idx} className="dropdown-item" onClick={() => handleAnalyze(res.symbol)}>
-                  <div style={{ fontWeight: 'bold', color: 'var(--accent-color)' }}>{res.symbol}</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    {res.name} <span style={{ opacity: 0.6 }}>({res.exchange})</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         {recentSearches.length > 0 && (
@@ -219,7 +236,7 @@ function App() {
         defaultSuggestions.length > 0 && (
           <div className="suggestions-panel glass-panel">
             <h2>Stock Suggestions</h2>
-            <p>Don&apos;t know what to analyze? Try one of these fundamentally strong Indian candidates:</p>
+            <p>Don&apos;t know what to analyze? Try one of these NSE candidates:</p>
             <div className="suggestion-cards">
               {defaultSuggestions.map((sug, idx) => (
                 <div key={idx} className="glass-panel suggestion-card" onClick={() => handleAnalyze(sug.ticker)}>
