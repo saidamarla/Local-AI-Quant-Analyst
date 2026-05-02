@@ -62,6 +62,13 @@ const Chart = ({ data }) => {
         title: '200 SMA',
       });
 
+      const rsiSeries = chart.addSeries(LineSeries, {
+        color: '#a855f7',
+        lineWidth: 2,
+        title: 'RSI (14)',
+        priceScaleId: 'rsi',
+      });
+
       const uniqueData = [];
       const seenTimes = new Set();
       
@@ -89,13 +96,38 @@ const Chart = ({ data }) => {
         return sma;
       };
 
+      const calculateRSI = (data, period = 14) => {
+        const rsi = [];
+        if (data.length <= period) return rsi;
+        let gains = 0, losses = 0;
+        for (let i = 1; i <= period; i++) {
+          const diff = data[i].close - data[i - 1].close;
+          if (diff >= 0) gains += diff; else losses -= diff;
+        }
+        let avgGain = gains / period, avgLoss = losses / period;
+        rsi.push({ time: data[period].time, value: 100 - (100 / (1 + avgGain / avgLoss)) });
+        for (let i = period + 1; i < data.length; i++) {
+          const diff = data[i].close - data[i - 1].close;
+          const gain = diff >= 0 ? diff : 0, loss = diff < 0 ? -diff : 0;
+          avgGain = (avgGain * (period - 1) + gain) / period;
+          avgLoss = (avgLoss * (period - 1) + loss) / period;
+          rsi.push({ time: data[i].time, value: 100 - (100 / (1 + avgGain / avgLoss)) });
+        }
+        return rsi;
+      };
+
       uniqueData.forEach(d => {
         cData.push({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close });
         vData.push({ 
           time: d.time, 
           value: d.volume, 
-          color: d.close > d.open ? 'rgba(38, 166, 154, 0.5)' : 'rgba(239, 83, 80, 0.5)' 
+          color: d.close >= d.open ? 'rgba(38, 166, 154, 0.5)' : 'rgba(239, 83, 80, 0.5)' 
         });
+      });
+
+      chart.priceScale('rsi').applyOptions({
+        scaleMargins: { top: 0.8, bottom: 0.05 },
+        borderVisible: false,
       });
 
       candlestickSeries.setData(cData);
@@ -103,9 +135,11 @@ const Chart = ({ data }) => {
 
       const sma50 = calculateSMA(50, cData);
       const sma200 = calculateSMA(200, cData);
+      const rsiData = calculateRSI(cData);
 
       if (sma50.length > 0) sma50Series.setData(sma50);
       if (sma200.length > 0) sma200Series.setData(sma200);
+      if (rsiData.length > 0) rsiSeries.setData(rsiData);
 
       chart.timeScale().fitContent();
 

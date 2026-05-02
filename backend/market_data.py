@@ -138,6 +138,7 @@ def getStockPrice(symbol: str) -> Dict[str, Any]:
                 "high": quote.get("regularMarketDayHigh"),
                 "low": quote.get("regularMarketDayLow"),
                 "volume": quote.get("regularMarketVolume"),
+                "change_pct": round(quote.get("regularMarketChangePercent", 0), 2),
                 "timestamp": datetime.fromtimestamp(
                     quote.get("regularMarketTime", time.time()),
                     tz=timezone.utc,
@@ -163,6 +164,7 @@ def getStockPrice(symbol: str) -> Dict[str, Any]:
                 "high": meta.get("regularMarketDayHigh") or _max_value(quote.get("high")),
                 "low": meta.get("regularMarketDayLow") or _min_value(quote.get("low")),
                 "volume": _last_value(quote.get("volume")),
+                "change_pct": round(meta.get("regularMarketChangePercent", 0), 2),
                 "timestamp": datetime.fromtimestamp(regular_time, tz=timezone.utc).isoformat().replace("+00:00", "Z"),
             }
         _cache_set(cache_key, result)

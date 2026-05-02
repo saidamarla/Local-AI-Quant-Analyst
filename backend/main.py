@@ -14,14 +14,9 @@ from engines.sentiment import analyze_sentiment
 from engines.institutional import analyze_institutional
 from engines.decision import generate_decision
 from engines.forecast import generate_forecast
+from config import DATA_DIR, WATCHLIST_FILE, PORTFOLIO_FILE, HISTORY_FILE, HOST, PORT
 
 app = FastAPI(title="Local Stock Market Analysis API")
-
-# Data storage paths
-DATA_DIR = "data"
-WATCHLIST_FILE = os.path.join(DATA_DIR, "watchlist.json")
-PORTFOLIO_FILE = os.path.join(DATA_DIR, "portfolio.json")
-HISTORY_FILE = os.path.join(DATA_DIR, "analysis_history.json")
 
 # Ensure data directory exists
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -493,6 +488,82 @@ async def save_analysis(analysis_data: dict):
     save_json_file(HISTORY_FILE, data)
     return {"message": "Analysis saved to history", "record": analysis_record}
 
+# ============== PORTFOLIO VALUATION ==============
+@app.get("/portfolio/valuation")
+async def get_portfolio_valuation():
+    """Get current market prices and P&L for all portfolio items"""
+    from market_data import getStockPrice
+    data = load_json_file(PORTFOLIO_FILE, {"portfolio": []})
+    portfolio = data.get("portfolio", [])
+    
+    valuation = []
+    for item in portfolio:
+        ticker = item["ticker"]
+        price_info = getStockPrice(ticker)
+        current_price = price_info.get("price")
+        
+        if current_price:
+            pnl = (current_price - item["avg_cost"]) * item["quantity"]
+            pnl_pct = ((current_price / item["avg_cost"]) - 1) * 100
+            valuation.append({
+                "ticker": ticker,
+                "current_price": current_price,
+                "pnl": round(pnl, 2),
+                "pnl_pct": round(pnl_pct, 2)
+            })
+    return {"valuation": valuation}
+
+# ============== MARKET SECTOR PERFORMANCE ==============
+@app.get("/market/sectors")
+async def get_sector_performance():
+    """Calculate performance across major NSE sectors"""
+    from market_data import getStockPrice
+    # Representative stocks for major sectors
+    sector_map = {
+        "IT": ["TCS.NS", "INFY.NS", "WIPRO.NS", "HCLTECH.NS"],
+        "Banking": ["HDFCBANK.NS", "ICICIBANK.NS", "SBIN.NS", "KOTAKBANK.NS"],
+        "Energy": ["RELIANCE.NS", "ONGC.NS", "BPCL.NS"],
+        "FMCG": ["ITC.NS", "HINDUNILVR.NS", "NESTLEIND.NS"],
+        "Auto": ["MARUTI.NS", "TATAMOTORS.NS", "M&M.NS"]
+    }
+    
+    performance = []
+    for sector, tickers in sector_map.items():
+        changes = []
+        for t in tickers:
+            price_info = getStockPrice(t)
+            changes.append(price_info.get("change_pct", 0))
+        avg_change = round(sum(changes)/len(changes), 2) if changes else 0
+        performance.append({"sector": sector, "change": avg_change})
+    return {"sectors": performance}
+
+# ============== MARKET PULSE ENDPOINT ==============
+@app.get("/market/pulse")
+async def get_market_pulse():
+    """Get institutional activity and global market news"""
+    from market_data import getFIIDII, getMarketNews
+    try:
+        # Fetch sector changes using top index stocks
+        sector_stocks = {
+            "Nifty IT": "TCS.NS",
+            "Nifty Bank": "HDFCBANK.NS",
+            "Nifty FMCG": "ITC.NS",
+            "Nifty Energy": "RELIANCE.NS",
+            "Nifty Auto": "MARUTI.NS"
+        }
+        sectors = []
+        for name, ticker in sector_stocks.items():
+            p = getStockPrice(ticker)
+            sectors.append({"name": name, "change": p.get("change_pct", 0)})
+
+        return {
+            "fii_dii": getFIIDII(),
+            "news": getMarketNews(),
+            "sectors": sectors
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host=HOST, port=PORT)

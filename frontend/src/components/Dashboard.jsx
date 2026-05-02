@@ -1,5 +1,6 @@
 import React from 'react';
 import Chart from './Chart';
+import { API_BASE_URL } from '../config';
 import { Activity, BarChart2, BookOpen, MessageCircle, ShieldAlert, Target } from 'lucide-react';
 
 const signalColor = (value) => {
@@ -89,7 +90,7 @@ const Dashboard = ({ data, onAnalyzeTicker }) => {
   const addToWatchlist = async () => {
     setWatchlistMessage('');
     try {
-      const response = await fetch('http://localhost:8000/watchlist/add', {
+      const response = await fetch(`${API_BASE_URL}/watchlist/add`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ticker }),

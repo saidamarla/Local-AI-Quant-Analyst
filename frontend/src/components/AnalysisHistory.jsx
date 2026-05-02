@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Clock, Filter } from 'lucide-react';
+import { API_BASE_URL } from '../config';
 
 const AnalysisHistory = ({ onAnalyze }) => {
   const [history, setHistory] = useState([]);
@@ -8,7 +9,7 @@ const AnalysisHistory = ({ onAnalyze }) => {
 
   const fetchHistory = async () => {
     try {
-      const response = await fetch('http://localhost:8000/history?limit=100');
+      const response = await fetch(`${API_BASE_URL}/history?limit=100`);
       const data = await response.json();
       setHistory(data.history || []);
     } catch (error) {
