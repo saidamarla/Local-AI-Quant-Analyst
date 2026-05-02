@@ -1,8 +1,12 @@
 import os
 import requests
 import pandas as pd
-import yfinance as yf
 from dotenv import load_dotenv
+
+try:
+    import yfinance as yf
+except ImportError:
+    yf = None
 
 load_dotenv()
 
@@ -20,6 +24,51 @@ PERIOD_TO_YF_RANGE = {
     "1y": "1y",
     "2y": "2y",
 }
+
+
+def _normalize_ticker(ticker: str) -> str:
+    ticker = ticker.strip().upper()
+    return ticker if "." in ticker else f"{ticker}.NS"
+
+
+def _fetch_yahoo_chart(ticker: str, period: str) -> pd.DataFrame:
+    symbol = _normalize_ticker(ticker)
+    yahoo_range = PERIOD_TO_YF_RANGE.get(period, "1y")
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+    params = {
+        "range": yahoo_range,
+        "interval": "1d",
+        "events": "history",
+        "includeAdjustedClose": "true",
+    }
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*",
+    }
+
+    response = requests.get(url, params=params, headers=headers, timeout=15)
+    response.raise_for_status()
+    payload = response.json()
+    result = (payload.get("chart", {}).get("result") or [None])[0]
+    if not result:
+        return pd.DataFrame()
+
+    timestamps = result.get("timestamp") or []
+    quote = (result.get("indicators", {}).get("quote") or [{}])[0]
+    if not timestamps or not quote:
+        return pd.DataFrame()
+
+    df = pd.DataFrame({
+        "Open": quote.get("open", []),
+        "High": quote.get("high", []),
+        "Low": quote.get("low", []),
+        "Close": quote.get("close", []),
+        "Volume": quote.get("volume", []),
+    }, index=pd.to_datetime(timestamps, unit="s"))
+
+    df.index = df.index.tz_localize(None)
+    df = df.dropna(subset=["Open", "High", "Low", "Close"])
+    return df.sort_index()
 
 
 def fetch_price_data(ticker: str, period: str = "1y") -> pd.DataFrame:
@@ -44,10 +93,20 @@ def fetch_price_data(ticker: str, period: str = "1y") -> pd.DataFrame:
             df = df.sort_index()
             return df
         
-    # Fallback to yfinance
-    stock = yf.Ticker(ticker)
-    df = stock.history(period=normalized_period)
-    return df
+    # Fallback to yfinance, then Yahoo chart API if yfinance returns nothing.
+    if yf is not None:
+        try:
+            stock = yf.Ticker(_normalize_ticker(ticker))
+            df = stock.history(period=normalized_period)
+            if df is not None and not df.empty:
+                return df
+        except Exception:
+            pass
+
+    try:
+        return _fetch_yahoo_chart(ticker, normalized_period)
+    except Exception:
+        return pd.DataFrame()
 
 def fetch_fundamentals(ticker: str) -> dict:
     """
@@ -83,8 +142,14 @@ def fetch_fundamentals(ticker: str) -> dict:
                 'sector': 'Unknown' # Finnhub profile requires a separate call
             }
 
+    if yf is None:
+        return {}
+
     # Fallback to yfinance
-    return yf.Ticker(ticker).info
+    try:
+        return yf.Ticker(_normalize_ticker(ticker)).info
+    except Exception:
+        return {}
 
 def fetch_news(ticker: str) -> list:
     """
@@ -107,8 +172,14 @@ def fetch_news(ticker: str) -> list:
                 })
             return news
 
+    if yf is None:
+        return []
+
     # Fallback to yfinance
-    raw_news = yf.Ticker(ticker).news or []
+    try:
+        raw_news = yf.Ticker(_normalize_ticker(ticker)).news or []
+    except Exception:
+        return []
     normalized = []
     for item in raw_news:
         content = item.get('content', {}) if isinstance(item, dict) else {}

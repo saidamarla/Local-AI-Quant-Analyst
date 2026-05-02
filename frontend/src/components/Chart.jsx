@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { createChart } from 'lightweight-charts';
+import { CandlestickSeries, createChart, HistogramSeries, LineSeries } from 'lightweight-charts';
 
 const Chart = ({ data }) => {
   const chartContainerRef = useRef();
@@ -30,7 +30,7 @@ const Chart = ({ data }) => {
 
       chartRef.current = chart;
 
-      const candlestickSeries = chart.addCandlestickSeries({
+      const candlestickSeries = chart.addSeries(CandlestickSeries, {
         upColor: '#26a69a',
         downColor: '#ef5350',
         borderVisible: false,
@@ -38,7 +38,7 @@ const Chart = ({ data }) => {
         wickDownColor: '#ef5350',
       });
 
-      const volumeSeries = chart.addHistogramSeries({
+      const volumeSeries = chart.addSeries(HistogramSeries, {
         color: '#26a69a',
         priceFormat: {
           type: 'volume',
@@ -50,13 +50,13 @@ const Chart = ({ data }) => {
         },
       });
 
-      const sma50Series = chart.addLineSeries({
+      const sma50Series = chart.addSeries(LineSeries, {
         color: '#f59e0b',
         lineWidth: 2,
         title: '50 SMA',
       });
 
-      const sma200Series = chart.addLineSeries({
+      const sma200Series = chart.addSeries(LineSeries, {
         color: '#3b82f6',
         lineWidth: 2,
         title: '200 SMA',
