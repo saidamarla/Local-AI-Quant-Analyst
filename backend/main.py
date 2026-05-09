@@ -18,6 +18,16 @@ from config import DATA_DIR, WATCHLIST_FILE, PORTFOLIO_FILE, HISTORY_FILE, HOST,
 
 app = FastAPI(title="Local Stock Market Analysis API")
 
+# Get allowed origins from environment variable
+# Format: comma-separated list of origins (e.g., "http://localhost:3000,https://myapp.vercel.app")
+ALLOWED_ORIGINS = os.getenv(
+    "ALLOWED_ORIGINS", 
+    "http://localhost:3000,http://localhost:5173"  # Default for local development
+).split(",")
+
+# Clean up origins (strip whitespace)
+ALLOWED_ORIGINS = [origin.strip() for origin in ALLOWED_ORIGINS if origin.strip()]
+
 # Ensure data directory exists
 os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -50,7 +60,7 @@ class PortfolioItem(BaseModel):
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

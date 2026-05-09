@@ -24,7 +24,7 @@ const Watchlist = ({ onAnalyze }) => {
 
   const handleRemove = async (ticker) => {
     try {
-      await fetch(`http://localhost:8000/watchlist/remove/${ticker}`, { method: 'DELETE' });
+      await fetch(`${API_BASE_URL}/watchlist/remove/${ticker}`, { method: 'DELETE' });
       fetchWatchlist();
     } catch (error) {
       console.error('Error removing from watchlist:', error);

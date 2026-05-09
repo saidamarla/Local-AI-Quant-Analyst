@@ -35,7 +35,7 @@ const Portfolio = () => {
 
   const handleRemove = async (ticker) => {
     try {
-      await fetch(`http://localhost:8000/portfolio/remove/${ticker}`, { method: 'DELETE' });
+      await fetch(`${API_BASE_URL}/portfolio/remove/${ticker}`, { method: 'DELETE' });
       fetchPortfolio();
     } catch (error) {
       console.error('Error removing from portfolio:', error);
@@ -45,7 +45,7 @@ const Portfolio = () => {
   const handleUpdate = async (ticker) => {
     if (!formData.quantity || !formData.avg_cost) return;
     try {
-      await fetch('http://localhost:8000/portfolio/add', {
+      await fetch(`${API_BASE_URL}/portfolio/add`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

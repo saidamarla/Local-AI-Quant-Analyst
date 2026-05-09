@@ -10,6 +10,7 @@ services:
     environment:
       - HOST=0.0.0.0
       - PORT=8000
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
 
   frontend:
     build: ./frontend
@@ -18,4 +19,4 @@ services:
     depends_on:
       - backend
     environment:
-      - VITE_API_URL=http://localhost:8000
+      - VITE_API_URL=${VITE_API_URL:-http://localhost:8000}

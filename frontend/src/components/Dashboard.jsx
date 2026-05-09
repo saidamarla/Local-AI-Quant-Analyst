@@ -110,7 +110,7 @@ const Dashboard = ({ data, onAnalyzeTicker }) => {
     }
 
     try {
-      const response = await fetch('http://localhost:8000/portfolio/add', {
+      const response = await fetch(`${API_BASE_URL}/portfolio/add`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,0 +1,137 @@
+{
+  "history": [
+    {
+      "ticker": "RELIANCE.NS",
+      "recommendation": "BUY",
+      "score": 1.5,
+      "analyzed_at": "2026-05-02T12:17:36.709153",
+      "snapshot": {
+        "last_close": 1430.8,
+        "day_change": 5.4,
+        "day_change_pct": 0.38,
+        "period_high": 1611.8,
+        "period_low": 1290,
+        "distance_to_high_pct": 11.23,
+        "bounce_from_low_pct": 10.91,
+        "avg_volume_20d": 22458402,
+        "annualized_volatility_pct": 21.83,
+        "risk_level": "Medium",
+        "sector": "Energy"
+      }
+    },
+    {
+      "ticker": "RELIANCE.NS",
+      "recommendation": "BUY",
+      "score": 1.5,
+      "analyzed_at": "2026-05-02T12:17:39.991311",
+      "snapshot": {
+        "last_close": 1430.8,
+        "day_change": 5.4,
+        "day_change_pct": 0.38,
+        "period_high": 1611.8,
+        "period_low": 1290,
+        "distance_to_high_pct": 11.23,
+        "bounce_from_low_pct": 10.91,
+        "avg_volume_20d": 22458402,
+        "annualized_volatility_pct": 21.83,
+        "risk_level": "Medium",
+        "sector": "Energy"
+      }
+    },
+    {
+      "ticker": "RELIANCE.NS",
+      "recommendation": "BUY",
+      "score": 1.5,
+      "analyzed_at": "2026-05-02T12:18:33.211153",
+      "snapshot": {
+        "last_close": 1430.8,
+        "day_change": 5.4,
+        "day_change_pct": 0.38,
+        "period_high": 1611.8,
+        "period_low": 1290,
+        "distance_to_high_pct": 11.23,
+        "bounce_from_low_pct": 10.91,
+        "avg_volume_20d": 22458402,
+        "annualized_volatility_pct": 21.83,
+        "risk_level": "Medium",
+        "sector": "Energy"
+      }
+    },
+    {
+      "ticker": "RELIANCE.NS",
+      "recommendation": "BUY",
+      "score": 1.5,
+      "analyzed_at": "2026-05-02T12:19:27.087997",
+      "snapshot": {
+        "last_close": 1430.8,
+        "day_change": 5.4,
+        "day_change_pct": 0.38,
+        "period_high": 1611.8,
+        "period_low": 1290,
+        "distance_to_high_pct": 11.23,
+        "bounce_from_low_pct": 10.91,
+        "avg_volume_20d": 22458402,
+        "annualized_volatility_pct": 21.83,
+        "risk_level": "Medium",
+        "sector": "Energy"
+      }
+    },
+    {
+      "ticker": "TITAN.NS",
+      "recommendation": "HOLD",
+      "score": -0.5,
+      "analyzed_at": "2026-05-02T12:20:00.646544",
+      "snapshot": {
+        "last_close": 4385.2,
+        "day_change": -54.6,
+        "day_change_pct": -1.23,
+        "period_high": 4554,
+        "period_low": 3245.5,
+        "distance_to_high_pct": 3.71,
+        "bounce_from_low_pct": 35.12,
+        "avg_volume_20d": 1234551,
+        "annualized_volatility_pct": 23.06,
+        "risk_level": "Medium",
+        "sector": "Consumer Cyclical"
+      }
+    },
+    {
+      "ticker": "HDFCBANK.NS",
+      "recommendation": "HOLD",
+      "score": 0,
+      "analyzed_at": "2026-05-09T03:07:33.178044",
+      "snapshot": {
+        "last_close": 780.85,
+        "day_change": -15.2,
+        "day_change_pct": -1.91,
+        "period_high": 1020.5,
+        "period_low": 726.65,
+        "distance_to_high_pct": 23.48,
+        "bounce_from_low_pct": 7.46,
+        "avg_volume_20d": 36552936,
+        "annualized_volatility_pct": 20.03,
+        "risk_level": "Medium",
+        "sector": "Financial Services"
+      }
+    },
+    {
+      "ticker": "TCS.NS",
+      "recommendation": "HOLD",
+      "score": 0,
+      "analyzed_at": "2026-05-09T03:13:44.647151",
+      "snapshot": {
+        "last_close": 2394.4,
+        "day_change": -7,
+        "day_change_pct": -0.29,
+        "period_high": 3630.5,
+        "period_low": 2346.2,
+        "distance_to_high_pct": 34.05,
+        "bounce_from_low_pct": 2.05,
+        "avg_volume_20d": 3995892,
+        "annualized_volatility_pct": 21.86,
+        "risk_level": "Medium",
+        "sector": "Technology"
+      }
+    }
+  ]
+}
